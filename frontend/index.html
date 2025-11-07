@@ -1,0 +1,1902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>USBIP Server Management</title>
+    <!-- Vue 3 CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- Element Plus CDN -->
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <script src="https://unpkg.com/element-plus"></script>
+    <!-- Element Plus Icons -->
+    <script src="https://unpkg.com/@element-plus/icons-vue"></script>
+    <!-- Axios CDN -->
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
+            background-color: #f5f7fa;
+            color: #303133;
+        }
+        
+        #app {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+            color: #1d1d1f;
+            padding: 0 24px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 52px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header-title {
+            font-size: 21px;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+            color: #1d1d1f;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+        }
+        
+        .main-content {
+            flex: 1;
+            padding: 24px;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        
+        /* 左右分栏布局 */
+        .layout-container {
+            display: flex;
+            gap: 24px;
+            min-height: 600px;
+        }
+        
+        .left-panel {
+            flex: 0 0 400px;
+            min-width: 0;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+            border: 1px solid #ebeef5;
+            position: relative;
+        }
+        
+        .left-panel::after {
+            content: '';
+            position: absolute;
+            right: -12px;
+            top: 20px;
+            bottom: 20px;
+            width: 1px;
+            background: linear-gradient(to bottom, transparent, #a0cfff, transparent);
+        }
+        
+        .right-panel {
+            flex: 1;
+            min-width: 0;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+            border: 1px solid #ebeef5;
+        }
+        
+        .device-selection {
+            cursor: pointer;
+            transition: all 0.2s ease;
+            padding: 16px 20px;
+            border-bottom: 2px solid #ebeef5;
+            border-top: 1px solid #f5f7fa;
+            background: white;
+            margin: 0;
+            border-radius: 0;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 
+                        inset 0 -1px 0 rgba(0, 0, 0, 0.05);
+            position: relative;
+        }
+        
+        .device-selection:hover {
+            background: #f5f7fa;
+            border-bottom: 2px solid #dcdfe6;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 
+                        inset 0 -1px 0 rgba(0, 0, 0, 0.1),
+                        0 2px 8px rgba(0, 0, 0, 0.05);
+            transform: translateY(-1px);
+        }
+        
+        .device-selection.selected {
+            background: #ecf5ff;
+            border-left: 4px solid #409EFF;
+            border-right: 2px solid #dcdfe6;
+            border-bottom: 2px solid #dcdfe6;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 
+                        inset 0 -1px 0 rgba(0, 0, 0, 0.15),
+                        0 2px 12px rgba(0, 0, 0, 0.08);
+            position: relative;
+            z-index: 1;
+        }
+        
+        .device-selection:not(:first-child)::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 20px;
+            right: 20px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #dee2e6, transparent);
+        }
+        
+        .device-selection:last-child {
+            border-bottom: 2px solid #d1e9ff;
+            border-bottom-left-radius: 8px;
+            border-bottom-right-radius: 8px;
+        }
+        
+        .device-selection:first-child {
+            border-top: 1px solid #f0f8ff;
+            border-top-left-radius: 8px;
+            border-top-right-radius: 8px;
+        }
+        
+        .device-details-panel {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .no-selection {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #909399;
+            font-size: 16px;
+        }
+        
+        /* 响应式设计 - 左右分栏布局 */
+        @media (max-width: 1024px) {
+            .layout-container {
+                flex-direction: column;
+                gap: 16px;
+            }
+            
+            .left-panel {
+                flex: 1;
+                width: 100%;
+            }
+            
+            .left-panel::after {
+                display: none;
+            }
+            
+            .right-panel {
+                flex: 1;
+                width: 100%;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .layout-container {
+                gap: 12px;
+            }
+            
+            .device-selection {
+                padding: 12px 16px;
+            }
+            
+            .device-info-main {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .device-meta {
+                flex-direction: column;
+                gap: 4px;
+            }
+            
+            .device-status-section {
+                flex-direction: row;
+                justify-content: flex-start;
+                margin-top: 8px;
+            }
+            
+            .device-details-grid {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+            
+            .device-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .device-actions .btn {
+                width: 100%;
+                margin-bottom: 8px;
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .layout-container {
+                gap: 8px;
+            }
+            
+            .device-selection {
+                padding: 10px 12px;
+            }
+            
+            .device-name {
+                font-size: 16px;
+            }
+            
+            .device-meta {
+                font-size: 11px;
+            }
+            
+            .card-header {
+                padding: 16px 20px;
+            }
+            
+            .card-body {
+                padding: 16px 20px;
+            }
+            
+            .device-details-grid {
+                gap: 8px;
+            }
+            
+            .detail-item label {
+                font-size: 11px;
+            }
+            
+            .detail-item span {
+                font-size: 13px;
+            }
+        }
+        
+        .card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+            margin-bottom: 24px;
+            overflow: hidden;
+        }
+        
+        .card-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #ebeef5;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #303133;
+            text-align: center;
+        }
+        
+        .card-body {
+            padding: 24px;
+        }
+        
+        .device-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .device-table th,
+        .device-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ebeef5;
+        }
+        
+        .device-table th {
+            background-color: #f5f7fa;
+            font-weight: 600;
+            color: #606266;
+        }
+        
+        .status-tag {
+            font-size: 14px;
+            color: #303133;
+            font-weight: 500;
+            word-break: break-word;
+        }
+        
+        .status-bound {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e6f7ff 100%);
+            color: #0066cc;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #b3e0ff;
+            font-weight: 600;
+        }
+        
+        .status-attached {
+            background: linear-gradient(135deg, #f0fff4 0%, #e6ffe6 100%);
+            color: #00a854;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #a3e9c0;
+            font-weight: 600;
+        }
+        
+        .status-available {
+            background: linear-gradient(135deg, #fff7e6 0%, #fff2cc 100%);
+            color: #d46b08;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #ffd591;
+            font-weight: 600;
+        }
+        
+        .status-bound-attached {
+            background: linear-gradient(135deg, #fffb8f 0%, #fff566 100%);
+            color: #8b8000;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #e6d700;
+            font-weight: 600;
+        }
+        
+        /* 速度相关的样式 - 每种速度使用不同的颜色 */
+        .status-low {
+            background: linear-gradient(135deg, #fff7e6 0%, #fff2cc 100%);
+            color: #d46b08;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #ffd591;
+            font-weight: 600;
+        }
+        
+        .status-full {
+            background: linear-gradient(135deg, #f6ffed 0%, #e6ffcc 100%);
+            color: #389e0d;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #b7eb8f;
+            font-weight: 600;
+        }
+        
+        .status-high {
+            background: linear-gradient(135deg, #f0f5ff 0%, #e6eeff 100%);
+            color: #1d39c4;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #adc6ff;
+            font-weight: 600;
+        }
+        
+        .status-super {
+            background: linear-gradient(135deg, #f9f0ff 0%, #f2e6ff 100%);
+            color: #722ed1;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #d3adf7;
+            font-weight: 600;
+        }
+        
+        .status-super-plus {
+            background: linear-gradient(135deg, #fff0f6 0%, #ffe6f0 100%);
+            color: #c41d7f;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #ffadd2;
+            font-weight: 600;
+        }
+        
+        .status-unknown {
+            background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%);
+            color: #8c8c8c;
+            padding: 2px 8px;
+            border-radius: 12px;
+            border: 1px solid #d9d9d9;
+            font-weight: 600;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px;
+            min-width: 32px;
+            height: 32px;
+        }
+        
+        .btn-icon i {
+            font-size: 16px;
+        }
+        
+        .descriptor-dialog {
+            max-width: 800px;
+            width: 90vw;
+        }
+        
+        .descriptor-tree {
+            max-height: 60vh;
+            overflow-y: auto;
+            border: 1px solid #ebeef5;
+            border-radius: 4px;
+            padding: 16px;
+        }
+        
+        .tree-node {
+            margin-bottom: 8px;
+        }
+        
+        .tree-node-header {
+            background-color: #f5f7fa;
+            padding: 12px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 500;
+        }
+        
+        .tree-node-header:hover {
+            background-color: #ebeef5;
+        }
+        
+        /* Device descriptor specific styles */
+        .tree-node-header.descriptor-device {
+            background-color: #f3e8fd;
+            border-left: 4px solid #8B5CF6;
+        }
+        
+        .tree-node-header.descriptor-device:hover {
+            background-color: #e9d5ff;
+        }
+        
+        /* Configuration descriptor specific styles */
+        .tree-node-header.descriptor-configuration {
+            background-color: #000000;
+            border-left: 4px solid #606266;
+            color: #ffffff;
+        }
+        
+        .tree-node-header.descriptor-configuration:hover {
+            background-color: #333333;
+            color: #ffffff;
+        }
+        
+        /* Interface association descriptor specific styles */
+        .tree-node-header.descriptor-interface-association {
+            background-color: #ecf5ff;
+            border-left: 4px solid #409eff;
+        }
+        
+        .tree-node-header.descriptor-interface-association:hover {
+            background-color: #d9ecff;
+        }
+        
+        /* Statistics descriptor specific styles */
+        .tree-node-header.descriptor-statistics {
+            background-color: #e4e7ed;
+            border-left: 4px solid #606266;
+        }
+        
+        .tree-node-header.descriptor-statistics:hover {
+            background-color: #dcdfe6;
+        }
+        
+        /* Class specific descriptor specific styles */
+        .tree-node-header.descriptor-class-specific {
+            background-color: #fdf6ec;
+            border-left: 4px solid #e6a23c;
+        }
+        
+        .tree-node-header.descriptor-class-specific:hover {
+            background-color: #faecd8;
+        }
+        
+        /* Interface descriptor specific styles */
+        .tree-node-header.descriptor-interface {
+            background-color: #ecf5ff;
+            border-left: 4px solid #409EFF;
+        }
+        
+        .tree-node-header.descriptor-interface:hover {
+            background-color: #d9ecff;
+        }
+        
+        /* Endpoint descriptor specific styles */
+        .tree-node-header.descriptor-endpoint {
+            background-color: #f0f9ff;
+            border-left: 4px solid #67C23A;
+        }
+        
+        .tree-node-header.descriptor-endpoint:hover {
+            background-color: #e1f3d8;
+        }
+        
+        /* Other descriptor specific styles */
+        .tree-node-header.descriptor-other {
+            background-color: #fef0f0;
+            border-left: 4px solid #F56C6C;
+        }
+        
+        .tree-node-header.descriptor-other:hover {
+            background-color: #fde2e2;
+        }
+        
+        /* String descriptor specific styles */
+        .tree-node-header.descriptor-string {
+            background-color: #fdf6ec;
+            border-left: 4px solid #E6A23C;
+        }
+        
+        .tree-node-header.descriptor-string:hover {
+            background-color: #faecd8;
+        }
+        
+        .tree-node-content {
+            padding: 16px;
+            border-left: 2px solid #409EFF;
+            margin-top: 4px;
+        }
+        
+        .field-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #ebeef5;
+        }
+        
+        .field-item:last-child {
+            border-bottom: none;
+        }
+        
+        .field-name {
+            font-weight: 500;
+            color: #606266;
+        }
+        
+        .field-friendly {
+            color: #909399;
+            font-size: 12px;
+            margin-left: 8px;
+        }
+        
+        .field-value {
+            color: #303133;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .raw-data {
+            margin-top: 16px;
+            padding: 12px;
+            background-color: #f5f7fa;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        
+        .total-length-info {
+            color: #909399;
+            font-size: 12px;
+        }
+        
+        .tree-node-children {
+            margin-left: 16px;
+        }
+        
+        /* 设备卡片样式 */
+        .device-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .device-card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            border: 1px solid #ebeef5;
+            transition: all 0.3s ease;
+            overflow: hidden;
+        }
+        
+        .device-card:hover {
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+            transform: translateY(-2px);
+        }
+        
+        .device-card-header {
+            padding: 20px;
+            border-bottom: 1px solid #ebeef5;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
+        }
+        
+        .device-info-main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        
+        .device-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: #303133;
+            margin: 0;
+            line-height: 1.3;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        /* USB设备图标样式 */
+        .device-icon {
+            width: 20px;
+            height: 20px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+        
+        .device-icon svg {
+            width: 16px;
+            height: 16px;
+        }
+        
+        /* 通用USB设备图标 */
+        .device-icon.usb {
+            background: linear-gradient(135deg, #409EFF 0%, #66b1ff 100%);
+            color: white;
+        }
+        
+        /* 存储设备图标 (U盘、硬盘) */
+        .device-icon.storage {
+            background: linear-gradient(135deg, #67C23A 0%, #85ce61 100%);
+            color: white;
+        }
+        
+        /* 输入设备图标 (键盘、鼠标) */
+        .device-icon.input {
+            background: linear-gradient(135deg, #E6A23C 0%, #ebb563 100%);
+            color: white;
+        }
+        
+        /* 音频设备图标 (耳机、麦克风) */
+        .device-icon.audio {
+            background: linear-gradient(135deg, #F56C6C 0%, #f78989 100%);
+            color: white;
+        }
+        
+        /* 视频设备图标 (摄像头) */
+        .device-icon.video {
+            background: linear-gradient(135deg, #909399 0%, #a6a9ad 100%);
+            color: white;
+        }
+        
+        /* 网络设备图标 (网卡、WiFi适配器) */
+        .device-icon.network {
+            background: linear-gradient(135deg, #8E44AD 0%, #9b59b6 100%);
+            color: white;
+        }
+        
+        /* 打印机设备图标 */
+        .device-icon.printer {
+            background: linear-gradient(135deg, #16A085 0%, #1abc9c 100%);
+            color: white;
+        }
+        
+        /* 串口设备图标 */
+        .device-icon.serial {
+            background: linear-gradient(135deg, #D35400 0%, #e67e22 100%);
+            color: white;
+        }
+        
+        /* 未知设备图标 */
+        .device-icon.unknown {
+            background: linear-gradient(135deg, #95A5A6 0%, #bdc3c7 100%);
+            color: white;
+        }
+        
+        .device-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            color: #606266;
+            font-weight: 500;
+        }
+        
+        .device-status-section {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            align-items: flex-end;
+            min-width: 100px;
+        }
+        
+        .device-selection {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+        
+        .speed-tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        
+        .speed-low {
+            background: linear-gradient(135deg, #fff7e6 0%, #fff2cc 100%);
+            color: #d46b08;
+            border: 1px solid #ffd591;
+        }
+        
+        .speed-full {
+            background: linear-gradient(135deg, #f6ffed 0%, #e6ffcc 100%);
+            color: #389e0d;
+            border: 1px solid #b7eb8f;
+        }
+        
+        .speed-high {
+            background: linear-gradient(135deg, #f0f5ff 0%, #e6eeff 100%);
+            color: #1d39c4;
+            border: 1px solid #adc6ff;
+        }
+        
+        .speed-super {
+            background: linear-gradient(135deg, #f9f0ff 0%, #f2e6ff 100%);
+            color: #722ed1;
+            border: 1px solid #d3adf7;
+        }
+        
+        .speed-super-plus {
+            background: linear-gradient(135deg, #fff0f6 0%, #ffe6f0 100%);
+            color: #c41d7f;
+            border: 1px solid #ffadd2;
+        }
+        
+        .speed-unknown {
+            background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%);
+            color: #8c8c8c;
+            border: 1px solid #d9d9d9;
+        }
+        
+        .expand-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+            color: #909399;
+        }
+        
+        .expand-btn:hover {
+            background-color: #f5f7fa;
+            color: #409EFF;
+        }
+        
+        .expand-btn.expanded {
+            transform: rotate(180deg);
+        }
+        
+        .device-card-body {
+            padding: 20px;
+        }
+        
+        .device-details-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .detail-item {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        
+        .detail-item label {
+            font-size: 12px;
+            color: #909399;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .detail-item span {
+            font-size: 14px;
+            color: #303133;
+            font-weight: 500;
+            word-break: break-word;
+        }
+        
+        /* 右侧详细信息区域的普通风格状态和速度 */
+        .detail-item .status-value {
+            font-size: 14px;
+            color: #303133;
+            font-weight: 500;
+            background: none;
+            border: none;
+            padding: 0;
+            border-radius: 0;
+        }
+        
+        .detail-item .speed-value {
+            font-size: 14px;
+            color: #303133;
+            font-weight: 500;
+            background: none;
+            border: none;
+            padding: 0;
+            border-radius: 0;
+        }
+        
+        .device-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: space-between;
+            flex-wrap: nowrap;
+            width: 100%;
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .device-cards {
+                grid-template-columns: 1fr;
+                gap: 16px;
+            }
+            
+            .device-card-header {
+                flex-direction: column;
+                gap: 12px;
+            }
+            
+            .device-status-section {
+                flex-direction: row;
+                align-items: center;
+                justify-content: flex-start;
+                width: 100%;
+            }
+            
+            .device-details-grid {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+            
+            .device-actions {
+                justify-content: space-between;
+                flex-wrap: nowrap;
+            }
+        }
+        
+        .dialog-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .dialog-overlay .card {
+            max-height: 90vh;
+            overflow: hidden;
+        }
+        
+        .dialog-overlay .card-body {
+            max-height: calc(90vh - 120px);
+            overflow-y: auto;
+        }
+        
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 980px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            letter-spacing: -0.25px;
+            transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.1);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .btn:hover::before {
+            opacity: 1;
+        }
+        
+        .btn-icon-only {
+            padding: 12px;
+            min-width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #007AFF 0%, #0056CC 100%);
+            color: white;
+            box-shadow: 0 4px 14px rgba(0, 122, 255, 0.3);
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #0056CC 0%, #0047A3 100%);
+            box-shadow: 0 6px 20px rgba(0, 122, 255, 0.4);
+            transform: translateY(-1px);
+        }
+        
+        .btn-primary:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(0, 122, 255, 0.3);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #FF3B30 0%, #D70015 100%);
+            color: white;
+            box-shadow: 0 4px 14px rgba(255, 59, 48, 0.3);
+        }
+        
+        .btn-danger:hover {
+            background: linear-gradient(135deg, #D70015 0%, #B30012 100%);
+            box-shadow: 0 6px 20px rgba(255, 59, 48, 0.4);
+            transform: translateY(-1px);
+        }
+        
+        .btn-danger:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(255, 59, 48, 0.3);
+        }
+        
+        .btn:disabled {
+            background: #E5E5EA;
+            color: #8E8E93;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+        
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+        }
+        
+        .loading-spinner {
+            width: 32px;
+            height: 32px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #409EFF;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #909399;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: 600;
+            color: #409EFF;
+            margin-bottom: 8px;
+        }
+        
+        .stat-label {
+            color: #909399;
+            font-size: 14px;
+            text-align: center;
+        }
+        
+        @media (max-width: 768px) {
+            .main-content {
+                padding: 16px;
+            }
+            
+            .card-body {
+                padding: 16px;
+            }
+            
+            .device-table {
+                font-size: 14px;
+            }
+            
+            .device-table th,
+            .device-table td {
+                padding: 8px;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- 头部导航 -->
+        <header class="header">
+            <div class="header-content">
+                <h1 class="header-title">USBIP Server Management</h1>
+                <div class="header-actions">
+                    <button class="btn btn-primary" @click="refreshDevices" :disabled="loading">
+                        {{ loading ? 'Refreshing...' : 'Refresh Devices' }}
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主要内容 -->
+        <main class="main-content">
+            <!-- 统计信息 -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-value">{{ totalDevices }}</div>
+                    <div class="stat-label">Total Devices</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">{{ boundDevices }}</div>
+                    <div class="stat-label">Bound Devices</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">{{ attachedDevices }}</div>
+                    <div class="stat-label">Attached Devices</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">{{ availableDevices }}</div>
+                    <div class="stat-label">Available Devices</div>
+                </div>
+            </div>
+
+            <!-- 左右分栏布局 -->
+            <div class="layout-container">
+                <!-- 左侧设备列表 -->
+                <div class="left-panel">
+                    <div class="card">
+                        <div class="card-header">
+                            <h2 class="card-title">USB Device List</h2>
+                            <div class="card-actions">
+                                <button class="btn btn-primary" @click="refreshDevices" :disabled="loading">
+                                    {{ loading ? 'Refreshing...' : 'Refresh List' }}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <!-- 加载状态 -->
+                            <div v-if="loading" class="loading">
+                                <div class="loading-spinner"></div>
+                            </div>
+                            
+                            <!-- 空状态 -->
+                            <div v-else-if="devices.length === 0" class="empty-state">
+                                <p>No USB devices found</p>
+                            </div>
+                            
+                            <!-- 设备列表 -->
+                            <div v-else class="device-list">
+                                <div 
+                                    v-for="device in devices" 
+                                    :key="device.id" 
+                                    class="device-selection"
+                                    :class="{ selected: selectedDevice && selectedDevice.id === device.id }"
+                                    @click="selectDevice(device)"
+                                >
+                                    <div class="device-info-main">
+                                        <h3 class="device-name">
+                                            {{ device.deviceName || 'Unknown Device' }}
+                                        </h3>
+                                        <div class="device-meta">
+                                            <span class="device-id">ID: {{ device.id }}</span>
+                                        </div>
+                                    </div>
+                                    <div class="device-status-section">
+                                        <span :class="['status-tag', 
+                                            device.status === 'bound & attached' ? 'status-bound-attached' : 
+                                            device.status === 'bound' ? 'status-bound' : 
+                                            device.status === 'attached' ? 'status-attached' : 
+                                            'status-available']">
+                                            {{ device.status === 'bound & attached' ? 'Bound & Attached' : 
+                                               device.status === 'bound' ? 'Bound' : 
+                                               device.status === 'attached' ? 'Attached' : 
+                                               'Available' }}
+                                        </span>
+                                        <span v-if="device.speedString" :class="['speed-tag', getSpeedTagType(device.speed)]">
+                                            {{ device.speedString }}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 右侧设备详情 -->
+                <div class="right-panel">
+                    <div class="device-details-panel">
+                        <div v-if="selectedDevice" class="card">
+                            <div class="card-header">
+                                <h2 class="card-title">Device Details</h2>
+                            </div>
+                            <div class="card-body">
+                                <div class="device-details-grid">
+                                    <div class="detail-item">
+                                        <label>Device Name:</label>
+                                        <span>{{ selectedDevice.deviceName || 'Unknown Device' }}</span>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Bus ID:</label>
+                                        <span>{{ selectedDevice.busid }}</span>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Vendor:</label>
+                                        <span>{{ (selectedDevice.vendor || 'Unknown Vendor').toUpperCase() }}</span>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Product:</label>
+                                        <span>{{ (selectedDevice.product || 'Unknown Product').toUpperCase() }}</span>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Device Type:</label>
+                                        <span>{{ selectedDevice.deviceTypeName || 'Unknown Type' }}</span>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Status:</label>
+                                        <span class="status-value">
+                                            {{ selectedDevice.status === 'bound & attached' ? 'Bound & Attached' : 
+                                               selectedDevice.status === 'bound' ? 'Bound' : 
+                                               selectedDevice.status === 'attached' ? 'Attached' : 
+                                               'Available' }}
+                                        </span>
+                                    </div>
+                                    <div class="detail-item">
+                                        <label>Speed:</label>
+                                        <span v-if="selectedDevice.speedString" class="speed-value">
+                                            {{ selectedDevice.speedString }}
+                                        </span>
+                                        <span v-else class="speed-value">Unknown</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="device-actions">
+                                    <el-tooltip content="查看描述符" placement="top">
+                                        <button 
+                                            class="btn btn-primary btn-icon-only" 
+                                            @click="viewDescriptors(selectedDevice.id)"
+                                            :disabled="loading"
+                                        >
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                                <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                                            </svg>
+                                        </button>
+                                    </el-tooltip>
+                                    <el-tooltip content="绑定设备" placement="top">
+                                        <button 
+                                            class="btn btn-primary btn-icon-only" 
+                                            @click="bindDevice(selectedDevice.id)"
+                                            :disabled="loading || selectedDevice.status !== 'available'"
+                                        >
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                                <path d="M8 5v14l11-7z"/>
+                                            </svg>
+                                        </button>
+                                    </el-tooltip>
+                                    <el-tooltip content="解绑设备" placement="top">
+                                        <button 
+                                            class="btn btn-danger btn-icon-only" 
+                                            @click="unbindDevice(selectedDevice.id)"
+                                            :disabled="loading || (selectedDevice.status !== 'bound' && selectedDevice.status !== 'bound & attached')"
+                                        >
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                                <path d="M6 6h12v12H6z"/>
+                                            </svg>
+                                        </button>
+                                    </el-tooltip>
+                                    <el-tooltip content="重新绑定设备" placement="top">
+                                        <button 
+                                            class="btn btn-primary btn-icon-only" 
+                                            @click="rebindDevice(selectedDevice.id)"
+                                            :disabled="loading || (selectedDevice.status !== 'bound' && selectedDevice.status !== 'bound & attached')"
+                                        >
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                                <path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+                                            </svg>
+                                        </button>
+                                    </el-tooltip>
+                                    <el-tooltip content="设备已连接" placement="top">
+                                        <button 
+                                            v-if="selectedDevice.status === 'attached'" 
+                                            class="btn btn-primary btn-icon-only" 
+                                            :disabled="true"
+                                        >
+                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                                                <path d="M4.93 4.93l1.41 1.41c-3.1 3.1-3.1 8.16 0 11.26l-1.41 1.41c-3.9-3.9-3.9-10.24 0-14.14zm14.14 0c3.9 3.9 3.9 10.24 0 14.14l-1.41-1.41c3.1-3.1 3.1-8.16 0-11.26l1.41-1.41zM7.76 7.76l1.41 1.41c-1.57 1.57-1.57 4.14 0 5.72l-1.41 1.41c-2.34-2.34-2.34-6.14 0-8.48zm8.48 0c2.34 2.34 2.34 6.14 0 8.48l-1.41-1.41c1.57-1.57 1.57-4.14 0-5.72l1.41-1.41zM12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4z"/>
+                                            </svg>
+                                        </button>
+                                    </el-tooltip>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 未选择设备时的提示 -->
+                        <div v-else class="card">
+                            <div class="card-body">
+                                <div class="no-selection">
+                                    <p>Select a device from the list to view details</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- USB设备图标SVG定义 -->
+        <svg style="display: none;">
+            <!-- 通用USB图标 -->
+            <symbol id="icon-usb" viewBox="0 0 24 24">
+                <path d="M15 7v4h1v2h-3V5h2l-3-4-3 4h2v8H8v-2.07c.7-.37 1.2-1.08 1.2-1.93 0-1.21-.99-2.2-2.2-2.2-1.21 0-2.2.99-2.2 2.2 0 .85.5 1.56 1.2 1.93V13c0 1.11.89 2 2 2h3v3.05c-.71.37-1.2 1.1-1.2 1.95 0 1.22.99 2.2 2.2 2.2 1.21 0 2.2-.98 2.2-2.2 0-.85-.49-1.58-1.2-1.95V15h3c1.11 0 2-.89 2-2v-2h1V7h-4z"/>
+            </symbol>
+            
+            <!-- 存储设备图标 -->
+            <symbol id="icon-storage" viewBox="0 0 24 24">
+                <path d="M4 4h16v16H4V4zm2 4v10h12V8H6z"/>
+            </symbol>
+            
+            <!-- 输入设备图标 (键盘) -->
+            <symbol id="icon-input" viewBox="0 0 24 24">
+                <path d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/>
+            </symbol>
+            
+            <!-- 音频设备图标 -->
+            <symbol id="icon-audio" viewBox="0 0 24 24">
+                <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+            </symbol>
+            
+            <!-- 视频设备图标 -->
+            <symbol id="icon-video" viewBox="0 0 24 24">
+                <path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/>
+            </symbol>
+            
+            <!-- 网络设备图标 -->
+            <symbol id="icon-network" viewBox="0 0 24 24">
+                <path d="M20.71 5.29l-2.42-2.42c-.39-.39-1.02-.39-1.41 0L9.5 9.5 8 8l-4 4 3 3 4-4-1.5-1.5 6.63-6.63c.39-.39 1.02-.39 1.41 0l2.42 2.42c.39.39.39 1.02 0 1.41z"/>
+            </symbol>
+            
+            <!-- 打印机设备图标 -->
+            <symbol id="icon-printer" viewBox="0 0 24 24">
+                <path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/>
+            </symbol>
+            
+            <!-- 串口设备图标 -->
+            <symbol id="icon-serial" viewBox="0 0 24 24">
+                <path d="M4 9h16v2H4V9zm0 4h10v2H4v-2z"/>
+            </symbol>
+            
+            <!-- 未知设备图标 -->
+            <symbol id="icon-unknown" viewBox="0 0 24 24">
+                <path d="M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z"/>
+            </symbol>
+        </svg>
+
+        <!-- 描述符查看对话框 -->
+        <div v-if="showDescriptorDialog" class="dialog-overlay">
+            <div class="descriptor-dialog">
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title">Device Descriptors - {{ currentDeviceId }}</h2>
+                        <button class="btn btn-primary" @click="closeDescriptorDialog">Close</button>
+                    </div>
+                    <div class="card-body">
+                        <div v-if="descriptorLoading" class="loading">
+                            <div class="loading-spinner"></div>
+                            <p>Loading descriptor data...</p>
+                        </div>
+                        <div v-else-if="descriptorError" class="empty-state">
+                            <p>{{ descriptorError }}</p>
+                        </div>
+                        <div v-else class="descriptor-tree">
+                            <div v-for="descriptor in descriptorData.descriptors" :key="descriptor.position" class="tree-node">
+                                <div :class="['tree-node-header', getDescriptorTypeClass(descriptor.type)]" @click="toggleDescriptor(descriptor.position)">
+                                    <span v-if="descriptor.type === 'class_specific' && descriptor.fields && descriptor.fields.subtypeName && descriptor.fields.subtypeName.value">
+                                        {{ descriptor.fields.subtypeName.value }} (Position: {{ descriptor.position }}, Length: {{ descriptor.raw_data.length / 2 }})
+                                    </span>
+                                    <span v-else>
+                                        {{ descriptor.name }} (Position: {{ descriptor.position }}, Length: {{ descriptor.raw_data.length / 2 }})
+                                    </span>
+                                    <span v-if="descriptor.type === 'configuration' && descriptor.fields && descriptor.fields.wTotalLength" class="total-length-info">
+                                        Total Length: {{ descriptor.fields.wTotalLength.hex_value }}
+                                    </span>
+                                </div>
+                                <div v-if="expandedDescriptors[descriptor.position]" class="tree-node-content">
+                                    <div class="field-item">
+                                        <span class="field-name">Type</span>
+                                        <span class="field-value">{{ descriptor.type }}</span>
+                                    </div>
+                                    <div v-if="descriptor.fields" class="tree-node-children">
+                                        <!-- For all descriptors, show fields in index-based order -->
+                                        <div v-for="fieldName in getDescriptorFieldOrder(descriptor.type, descriptor)" :key="fieldName" class="field-item">
+                                            <div v-if="descriptor.fields[fieldName]">
+                                                <span class="field-name">{{ fieldName }}</span>
+                                                <span class="field-friendly">{{ descriptor.fields[fieldName].friendlyName }}</span>
+                                            </div>
+                                            <span class="field-value" v-if="descriptor.fields[fieldName]">{{ descriptor.fields[fieldName].hex_value || descriptor.fields[fieldName].value }}</span>
+                                        </div>
+                                    </div>
+                                    <div class="raw-data">
+                                        <strong>Raw Data:</strong><br>
+                                        {{ descriptor.raw_data }}
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- 字符串描述符 -->
+                            <div v-if="descriptorData.string_descriptors && descriptorData.string_descriptors.length > 0" class="tree-node">
+                                <div class="tree-node-header descriptor-string" @click="toggleStringDescriptors()">
+                                    <span>String Descriptors ({{ descriptorData.string_descriptors.length }})</span>
+                                </div>
+                                <div v-if="showStringDescriptors" class="tree-node-content">
+                                    <div v-for="stringDesc in descriptorData.string_descriptors" :key="stringDesc.index" class="field-item">
+                                        <div>
+                                            <span class="field-name">{{ stringDesc.name }}</span>
+                                            <span class="field-friendly">Index: {{ stringDesc.hex_index }}</span>
+                                        </div>
+                                        <span class="field-value">{{ stringDesc.value }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- 统计信息 -->
+                            <div class="tree-node">
+                                <div class="tree-node-header" @click="toggleStatistics()">
+                                    <span>Statistics</span>
+                                </div>
+                                <div v-if="showStatistics" class="tree-node-content">
+                                    <div v-for="(count, type) in descriptorData.statistics" :key="type" class="field-item">
+                                        <span class="field-name">{{ getDescriptorTypeName(type) }}</span>
+                                        <span class="field-value">{{ count }}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, computed, onMounted } = Vue;
+
+        const App = {
+            setup() {
+                // 响应式数据
+                const devices = ref([]);
+                const loading = ref(false);
+                const error = ref('');
+                const showDescriptorDialog = ref(false);
+                const currentDeviceId = ref('');
+                const descriptorData = ref({});
+                const descriptorLoading = ref(false);
+                const descriptorError = ref('');
+                const expandedDescriptors = ref({});
+                const showStatistics = ref(false);
+                const showStringDescriptors = ref(false);
+                const descriptorCache = ref({});
+                const expandedDevices = ref({});
+                const selectedDevice = ref(null);
+
+                // 计算属性
+                const totalDevices = computed(() => devices.value.length);
+                const boundDevices = computed(() => devices.value.filter(d => d.status === 'bound' || d.status === 'bound & attached').length);
+                const attachedDevices = computed(() => devices.value.filter(d => d.status === 'attached' || d.status === 'bound & attached').length);
+                const availableDevices = computed(() => devices.value.filter(d => d.status === 'available').length);
+
+                // API调用函数
+                const apiCall = async (url, options = {}) => {
+                    try {
+                        const response = await axios({
+                            url: `/api${url}`,
+                            method: options.method || 'GET',
+                            data: options.data,
+                            timeout: 5000
+                        });
+                        return response.data;
+                    } catch (err) {
+                        console.error('API call failed:', err);
+                        throw new Error(`Request failed: ${err.message}`);
+                    }
+                };
+
+                // 设备详情展开/折叠功能
+                const toggleDeviceDetails = (deviceId) => {
+                    // 使用更安全的方式来处理动态属性访问
+                    const currentValue = expandedDevices.value[deviceId] || false;
+                    expandedDevices.value = {
+                        ...expandedDevices.value,
+                        [deviceId]: !currentValue
+                    };
+                };
+                
+                // 检查设备是否展开
+                const isDeviceExpanded = (deviceId) => {
+                    return expandedDevices.value[deviceId] || false;
+                };
+                
+                // 获取设备列表
+                const fetchDevices = async () => {
+                    loading.value = true;
+                    error.value = null;
+                    
+                    try {
+                        // Call real API to get device list
+                        const response = await apiCall('/devices');
+                        
+                        // Convert API response data format to frontend required format
+                        console.log('API Response:', response);
+                        devices.value = response.devices.map(device => {
+                            // 确保id字段是有效的字符串，避免Vue渲染错误
+                            const deviceId = String(device.busid || device.busId || 'unknown');
+                            return {
+                                id: deviceId,
+                                deviceName: device.device_name || device.deviceName || 'Unknown Device',
+                                vendor: device.vendor || (device.descriptor ? device.descriptor.idVendor : 'Unknown Vendor'),
+                                product: device.product || (device.descriptor ? device.descriptor.idProduct : 'Unknown Product'),
+                                deviceTypeName: device.device_type_name || device.deviceTypeName || 'Unknown Type',
+                                busid: device.busid || device.busId,
+                                speed: device.speed || 0,
+                                speedString: device.speed_string || device.speedString || 'Unknown',
+                                status: device.bound && device.attached ? 'bound & attached' : (device.bound ? 'bound' : (device.attached ? 'attached' : 'available'))
+                            };
+                        });
+                        console.log('Devices loaded successfully:', devices.value);
+                        
+                    } catch (err) {
+                        error.value = err.message;
+                        console.error('Failed to get device list:', err);
+                        
+                        // If API call fails, show error message
+                        devices.value = [];
+                        alert('Unable to connect to server, please check if the service is running properly');
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                // Bind device
+                const bindDevice = async (deviceId) => {
+                    loading.value = true;
+                    try {
+                        // Call real API to bind device
+                        await apiCall(`/devices/${deviceId}`, { 
+                            method: 'POST',
+                            data: { action: 'bind' }
+                        });
+                        
+                        // Update local state
+                        const device = devices.value.find(d => d.id === deviceId);
+                        if (device) {
+                            device.status = 'bound';
+                        }
+                        
+                        console.log(`Device ${deviceId} bound successfully`);
+                        alert('Device bound successfully');
+                        
+                    } catch (err) {
+                        console.error('Failed to bind device:', err);
+                        alert('Failed to bind device, please try again');
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                // Unbind device
+                const unbindDevice = async (deviceId) => {
+                    loading.value = true;
+                    try {
+                        // Call real API to unbind device
+                        await apiCall(`/devices/${deviceId}`, { 
+                            method: 'POST',
+                            data: { action: 'unbind' }
+                        });
+                        
+                        // Update local state
+                        const device = devices.value.find(d => d.id === deviceId);
+                        if (device) {
+                            device.status = 'available';
+                        }
+                        
+                        console.log(`Device ${deviceId} unbound successfully`);
+                        alert('Device unbound successfully');
+                        
+                    } catch (err) {
+                        console.error('Failed to unbind device:', err);
+                        alert('Failed to unbind device, please try again');
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                // Rebind device (unbind then bind)
+                const rebindDevice = async (deviceId) => {
+                    loading.value = true;
+                    try {
+                        // First unbind the device
+                        await apiCall(`/devices/${deviceId}`, { 
+                            method: 'POST',
+                            data: { action: 'unbind' }
+                        });
+                        
+                        // Wait a short time before binding
+                        await new Promise(resolve => setTimeout(resolve, 500));
+                        
+                        // Then bind the device
+                        await apiCall(`/devices/${deviceId}`, { 
+                            method: 'POST',
+                            data: { action: 'bind' }
+                        });
+                        
+                        // Update local state
+                        const device = devices.value.find(d => d.id === deviceId);
+                        if (device) {
+                            device.status = 'bound';
+                        }
+                        
+                        console.log(`Device ${deviceId} rebound successfully`);
+                        alert('Device rebound successfully');
+                        
+                    } catch (err) {
+                        console.error('Failed to rebind device:', err);
+                        alert('Failed to rebind device, please try again');
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                // Refresh device list
+                const refreshDevices = () => {
+                    fetchDevices();
+                };
+
+                // Select device for details view
+                const selectDevice = (device) => {
+                    selectedDevice.value = device;
+                };
+
+                // View device descriptors
+                const viewDescriptors = async (deviceId) => {
+                    currentDeviceId.value = deviceId;
+                    showDescriptorDialog.value = true;
+                    descriptorError.value = '';
+                    expandedDescriptors.value = {};
+                    showStatistics.value = false;
+                    
+                    // 检查缓存中是否有该设备的描述符数据
+                    if (descriptorCache.value[deviceId]) {
+                        // 使用缓存数据
+                        descriptorData.value = descriptorCache.value[deviceId];
+                        descriptorLoading.value = false;
+                        
+                        // Expand the first descriptor by default
+                        if (descriptorData.value.descriptors && descriptorData.value.descriptors.length > 0) {
+                            expandedDescriptors.value[descriptorData.value.descriptors[0].position] = true;
+                        }
+                    } else {
+                        // 缓存中没有数据，调用API获取
+                        descriptorLoading.value = true;
+                        
+                        try {
+                            // Call API to get device descriptor data
+                            const response = await apiCall(`/devices/${deviceId}/descriptors`);
+                            descriptorData.value = response;
+                            
+                            // 将数据存入缓存
+                            descriptorCache.value[deviceId] = response;
+                            
+                            // Expand the first descriptor by default
+                            if (response.descriptors && response.descriptors.length > 0) {
+                                expandedDescriptors.value[response.descriptors[0].position] = true;
+                            }
+                        } catch (err) {
+                            descriptorError.value = `Failed to get descriptors: ${err.message}`;
+                            console.error('Failed to get descriptors:', err);
+                        } finally {
+                            descriptorLoading.value = false;
+                        }
+                    }
+                };
+
+                // Close descriptor dialog
+                const closeDescriptorDialog = () => {
+                    showDescriptorDialog.value = false;
+                    currentDeviceId.value = '';
+                    descriptorData.value = {};
+                    expandedDescriptors.value = {};
+                    showStatistics.value = false;
+                };
+
+                // Toggle descriptor expansion state
+                const toggleDescriptor = (position) => {
+                    expandedDescriptors.value[position] = !expandedDescriptors.value[position];
+                };
+
+                // Toggle statistics expansion state
+                const toggleStatistics = () => {
+                    showStatistics.value = !showStatistics.value;
+                };
+
+                // Toggle string descriptors expansion state
+                const toggleStringDescriptors = () => {
+                    showStringDescriptors.value = !showStringDescriptors.value;
+                };
+
+                // Get descriptor type name
+                const getDescriptorTypeName = (type) => {
+                    const typeNames = {
+                        'device': 'Device Descriptor',
+                        'configuration': 'Configuration Descriptor',
+                        'interface': 'Interface Descriptor',
+                        'endpoint': 'Endpoint Descriptor',
+                        'interface_association': 'Interface Association Descriptor',
+                        'other': 'Other Descriptor'
+                    };
+                    return typeNames[type] || type;
+                };
+
+                // Get descriptor type CSS class
+                const getDescriptorTypeClass = (type) => {
+                    const typeClasses = {
+                        'device': 'descriptor-device',
+                        'configuration': 'descriptor-configuration',
+                        'interface': 'descriptor-interface',
+                        'endpoint': 'descriptor-endpoint',
+                        'other': 'descriptor-other',
+                        'interface_association': 'descriptor-interface-association',
+                        'statistics': 'descriptor-statistics',
+                        'class_specific': 'descriptor-class-specific'
+                    };
+                    return typeClasses[type] || '';
+                };
+
+                // Get speed tag type based on speed value
+                const getSpeedTagType = (speed) => {
+                    const speedTypes = {
+                        1: 'status-low',      // USB_SPEED_LOW
+                        2: 'status-full',     // USB_SPEED_FULL  
+                        3: 'status-high',     // USB_SPEED_HIGH
+                        4: 'status-super',   // USB_SPEED_SUPER
+                        5: 'status-super-plus' // USB_SPEED_SUPER_PLUS
+                    };
+                    return speedTypes[speed] || 'status-unknown';
+                };
+
+                // Get descriptor field order by type
+                const getDescriptorFieldOrder = (type, descriptor) => {
+                    // Directly use index-based ordering from JSON fields
+                    if (descriptor && descriptor.fields) {
+                        // Extract all field names and filter out fields with index = -1
+                        const fieldNames = Object.keys(descriptor.fields).filter(fieldName => {
+                            const field = descriptor.fields[fieldName];
+                            return field.index !== -1;
+                        });
+                        
+                        // Sort fields by their index parameter
+                        const sortedFields = fieldNames.sort((a, b) => {
+                            const fieldA = descriptor.fields[a];
+                            const fieldB = descriptor.fields[b];
+                            
+                            // All fields should have index parameters now
+                            const indexA = fieldA.index !== undefined ? fieldA.index : 0;
+                            const indexB = fieldB.index !== undefined ? fieldB.index : 0;
+                            
+                            return indexA - indexB;
+                        });
+                        
+                        return sortedFields;
+                    }
+                    
+                    // Return empty array if no fields available
+                    return [];
+                };
+
+                // 获取设备图标类型
+                const getDeviceIconType = (device) => {
+                    const deviceName = (device.deviceName || '').toLowerCase();
+                    const deviceType = (device.deviceTypeName || '').toLowerCase();
+                    
+                    // 存储设备检测
+                    if (deviceName.includes('flash') || deviceName.includes('drive') || 
+                        deviceName.includes('disk') || deviceName.includes('storage') ||
+                        deviceName.includes('usb') && deviceName.includes('key') ||
+                        deviceType.includes('mass') || deviceType.includes('storage')) {
+                        return 'storage';
+                    }
+                    
+                    // 输入设备检测
+                    if (deviceName.includes('keyboard') || deviceName.includes('mouse') ||
+                        deviceName.includes('input') || deviceType.includes('hid') ||
+                        deviceType.includes('keyboard') || deviceType.includes('mouse')) {
+                        return 'input';
+                    }
+                    
+                    // 音频设备检测
+                    if (deviceName.includes('audio') || deviceName.includes('sound') ||
+                        deviceName.includes('headphone') || deviceName.includes('microphone') ||
+                        deviceType.includes('audio') || deviceType.includes('sound')) {
+                        return 'audio';
+                    }
+                    
+                    // 视频设备检测
+                    if (deviceName.includes('camera') || deviceName.includes('video') ||
+                        deviceName.includes('webcam') || deviceType.includes('video') ||
+                        deviceType.includes('camera')) {
+                        return 'video';
+                    }
+                    
+                    // 网络设备检测
+                    if (deviceName.includes('network') || deviceName.includes('ethernet') ||
+                        deviceName.includes('wifi') || deviceName.includes('wireless') ||
+                        deviceType.includes('network') || deviceType.includes('ethernet')) {
+                        return 'network';
+                    }
+                    
+                    // 打印机设备检测
+                    if (deviceName.includes('printer') || deviceName.includes('print') ||
+                        deviceType.includes('printer')) {
+                        return 'printer';
+                    }
+                    
+                    // 串口设备检测
+                    if (deviceName.includes('serial') || deviceName.includes('com') ||
+                        deviceType.includes('serial')) {
+                        return 'serial';
+                    }
+                    
+                    // 默认USB设备
+                    return 'usb';
+                };
+                
+                // 获取设备图标SVG ID
+                const getDeviceIconSvg = (device) => {
+                    const iconType = getDeviceIconType(device);
+                    return `icon-${iconType}`;
+                };
+
+                // Get device list when component is mounted
+                onMounted(() => {
+                    fetchDevices();
+                });
+
+                return {
+                    devices,
+                    loading,
+                    error,
+                    totalDevices,
+                    boundDevices,
+                    attachedDevices,
+                    availableDevices,
+                    selectedDevice,
+                    bindDevice,
+                    unbindDevice,
+                    rebindDevice,
+                    refreshDevices,
+                    selectDevice,
+                    showDescriptorDialog,
+                    currentDeviceId,
+                    descriptorData,
+                    descriptorLoading,
+                    descriptorError,
+                    expandedDescriptors,
+                    showStatistics,
+                    showStringDescriptors,
+                    viewDescriptors,
+                    closeDescriptorDialog,
+                    toggleDescriptor,
+                    toggleStatistics,
+                    toggleStringDescriptors,
+                    getDescriptorTypeName,
+                    getDescriptorTypeClass,
+                    getSpeedTagType,
+                    getDescriptorFieldOrder,
+                    toggleDeviceDetails,
+                    isDeviceExpanded,
+                    getDeviceIconType,
+                    getDeviceIconSvg
+                };
+            }
+        };
+
+        // 创建并挂载Vue应用
+        const app = createApp(App);
+        app.mount('#app');
+    </script>
+</body>
+</html>
